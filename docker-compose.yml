@@ -1,0 +1,17 @@
+services:
+  tasking:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      TASKING_ENV: development
+      TASKING_DATABASE_PATH: /app/data/tasking.sqlite3
+    volumes:
+      - tasking_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  tasking_data:
