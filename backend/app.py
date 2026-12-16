@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import asynccontextmanager
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -28,10 +29,22 @@ DB_PATH = Path(os.getenv("TASKING_DATABASE_PATH", str(ROOT / "data" / "tasking.s
 if not DB_PATH.is_absolute():
     DB_PATH = (ROOT / DB_PATH).resolve()
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if APP_ENV == "production":
+        if not API_TOKEN:
+            raise RuntimeError("TASKING_API_TOKEN must be configured in production.")
+        if not LLM_API_KEY:
+            raise RuntimeError("TASKING_LLM_API_KEY must be configured in production.")
+    initialize_database()
+    yield
+
+
 app = FastAPI(
     title="TASKING API",
     description="Cross-device AI employee planning and task ledger.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 if FRONTEND_DIR.exists():
@@ -82,16 +95,6 @@ def initialize_database() -> None:
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_tasks_created_at ON tasks(created_at DESC)"
         )
-
-
-@app.on_event("startup")
-async def startup() -> None:
-    if APP_ENV == "production":
-        if not API_TOKEN:
-            raise RuntimeError("TASKING_API_TOKEN must be configured in production.")
-        if not LLM_API_KEY:
-            raise RuntimeError("TASKING_LLM_API_KEY must be configured in production.")
-    initialize_database()
 
 
 def require_auth(authorization: str | None = Header(default=None)) -> None:
