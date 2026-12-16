@@ -1,0 +1,14 @@
+{
+  "name": "TASKING — AI Employee",
+  "short_name": "TASKING",
+  "description": "Your AI employee across every device.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090a0b",
+  "theme_color": "#090a0b",
+  "orientation": "any",
+  "icons": [
+    { "src": "/assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
