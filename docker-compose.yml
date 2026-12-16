@@ -7,7 +7,7 @@ services:
       - path: ./backend/.env
         required: false
     environment:
-      TASKING_ENV: development
+      TASKING_ENV: ${TASKING_ENV:-development}
       TASKING_DATABASE_PATH: /app/data/tasking.sqlite3
     volumes:
       - tasking_data:/app/data
