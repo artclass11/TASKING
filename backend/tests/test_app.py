@@ -1,5 +1,6 @@
 import os
 import tempfile
+import sys
 from pathlib import Path
 
 # Isolate the test database before importing the application module.
@@ -9,6 +10,8 @@ os.environ.pop("TASKING_LLM_API_KEY", None)
 os.environ["TASKING_DATABASE_PATH"] = str(
     Path(tempfile.gettempdir()) / "tasking-api-tests.sqlite3"
 )
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from fastapi.testclient import TestClient  # noqa: E402
 from backend.app import app  # noqa: E402
