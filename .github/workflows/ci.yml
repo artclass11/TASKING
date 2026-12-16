@@ -26,6 +26,8 @@ jobs:
           pip install -r backend/requirements.txt
       - name: Compile backend
         run: python -m compileall -q backend
+      - name: Run API tests
+        run: pytest -q
       - name: Check required app files
         run: |
           test -f frontend/index.html
