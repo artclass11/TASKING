@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090a0b">
+  <meta name="description" content="TASKING — your AI employee across every device.">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <title>TASKING — AI Employee</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="TASKING home"><span class="brand-mark">T</span><span>TASKING</span></a>
+      <div class="top-actions">
+        <span class="connection" id="connection-state"><i></i> Connecting</span>
+        <button class="icon-button" id="settings-button" aria-label="Settings" title="Settings">⚙</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <p class="eyebrow">YOUR AI WORKSPACE</p>
+        <h1 id="hero-title">What should we<br><span>get done?</span></h1>
+        <p class="hero-copy">One instruction. A clear plan. Work you can verify.</p>
+      </section>
+
+      <section class="composer-card" aria-label="Create a task">
+        <label class="sr-only" for="prompt">Describe the work you want TASKING to do</label>
+        <textarea id="prompt" rows="3" maxlength="8000" placeholder="Tell TASKING what outcome you need…"></textarea>
+        <div class="composer-footer">
+          <div class="input-hints"><span>↵ Send</span><span>•</span><span>Speak naturally</span></div>
+          <div class="composer-actions">
+            <button class="voice-button" id="voice-button" title="Speak your request" aria-label="Speak your request">🎙 <span>Voice</span></button>
+            <button class="send-button" id="send-button"><span>Build plan</span><span aria-hidden="true">↗</span></button>
+          </div>
+        </div>
+        <p class="voice-status" id="voice-status" aria-live="polite"></p>
+      </section>
+
+      <section class="result-section" id="result-section" hidden aria-live="polite">
+        <div class="section-heading"><div><p class="eyebrow">WORK PLAN</p><h2 id="result-title">Your next move</h2></div><span class="status-pill" id="result-status">Planned</span></div>
+        <div class="plan-card" id="plan-card"></div>
+      </section>
+
+      <section class="history-section">
+        <div class="section-heading"><div><p class="eyebrow">WORKSPACE</p><h2>Recent tasks</h2></div><button class="text-button" id="refresh-button">Refresh ↻</button></div>
+        <div class="task-list" id="task-list"><div class="empty-state">Your work history will appear here.</div></div>
+      </section>
+
+      <footer class="footer">
+        <span>TASKING <span class="muted">· Early access foundation</span></span>
+        <span class="mode-label">PLAN MODE · EXECUTION NOT YET ENABLED</span>
+      </footer>
+    </main>
+  </div>
+
+  <dialog id="settings-dialog" class="settings-dialog">
+    <form method="dialog" class="dialog-header"><div><p class="eyebrow">PREFERENCES</p><h2>Workspace settings</h2></div><button class="icon-button" aria-label="Close">×</button></form>
+    <div class="settings-body">
+      <label for="api-token">Access token <span class="muted">(only when configured by your deployment)</span></label>
+      <input id="api-token" type="password" autocomplete="off" placeholder="Bearer token">
+      <p class="settings-note">Stored for this browser tab only. For production, use a proper sign-in flow and managed identity instead of sharing a static token.</p>
+      <button class="send-button full-width" id="save-token" type="button">Save for this session</button>
+      <p class="settings-note" id="config-status"></p>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>
