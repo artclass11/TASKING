@@ -1,7 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const tokenKey = "tasking_session_token";
 const promptBox = $("prompt");
-let latestTaskId = null;
 
 function authHeaders(extra = {}) {
   const token = sessionStorage.getItem(tokenKey);
@@ -35,7 +34,6 @@ function safeText(value) {
   }[c]));
 }
 function renderPlan(task) {
-  latestTaskId = task.id;
   const plan = task.plan;
   $("result-section").hidden = false;
   $("result-title").textContent = plan?.summary || "Task received";
@@ -49,7 +47,7 @@ function renderPlan(task) {
   if (plan.steps?.length) html += `<h3>Suggested steps</h3><ol>${plan.steps.map(s => `<li>${safeText(s)}</li>`).join("")}</ol>`;
   if (plan.expected_outputs?.length) html += `<h3>Expected outputs</h3><ul>${plan.expected_outputs.map(s => `<li>${safeText(s)}</li>`).join("")}</ul>`;
   if (plan.risks?.length) html += `<h3>Risks and dependencies</h3><ul>${plan.risks.map(s => `<li>${safeText(s)}</li>`).join("")}</ul>`;
-  html += `<p class="plan-meta">Approval required: ${plan.requires_approval ? "Yes — before any consequential action" : "Not indicated by the planner"}. No external work has been executed in this release.</p>`;
+  html += `<p class="plan-meta">Planner approval signal: ${plan.requires_approval ? "Approval should be required" : "No approval flagged by the planner"}. This is not an authorization decision. No external work has been executed in this release.</p>`;
   $("plan-card").innerHTML = html;
 }
 function renderTasks(tasks) {
