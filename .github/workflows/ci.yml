@@ -34,8 +34,11 @@ jobs:
           node --check frontend/sw.js
       - name: Validate PWA manifest JSON
         run: python -m json.tool frontend/manifest.webmanifest > /dev/null
+      - name: Build production container
+        run: docker build --tag tasking:ci .
       - name: Check required app files
         run: |
+          test -f .dockerignore
           test -f frontend/index.html
           test -f frontend/app.js
           test -f frontend/styles.css
