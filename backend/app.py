@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import json
 import os
-from contextlib import asynccontextmanager, contextmanager
 import sqlite3
 import uuid
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
@@ -29,11 +29,14 @@ DB_PATH = Path(os.getenv("TASKING_DATABASE_PATH", str(ROOT / "data" / "tasking.s
 if not DB_PATH.is_absolute():
     DB_PATH = (ROOT / DB_PATH).resolve()
 
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if APP_ENV == "production":
         if not API_TOKEN:
             raise RuntimeError("TASKING_API_TOKEN must be configured in production.")
+        if len(API_TOKEN) < 32:
+            raise RuntimeError("TASKING_API_TOKEN must contain at least 32 characters.")
         if not LLM_API_KEY:
             raise RuntimeError("TASKING_LLM_API_KEY must be configured in production.")
     initialize_database()
@@ -130,8 +133,7 @@ def initialize_database() -> None:
 
 
 def require_auth(authorization: str | None = Header(default=None)) -> None:
-    # Local development is convenient by default. Production startup refuses to
-    # run without a token; the browser sends the token from session-only storage.
+    # This is a single-workspace bootstrap token, not multi-user identity.
     if API_TOKEN:
         expected = f"Bearer {API_TOKEN}"
         if authorization is None or not _constant_time_equal(authorization, expected):
@@ -195,9 +197,14 @@ async def make_plan(message: str) -> Plan:
             detail="Model provider is not configured. Add TASKING_LLM_API_KEY in backend/.env.",
         )
 
-    client_args: dict[str, Any] = {"api_key": LLM_API_KEY}
+    client_args: dict[str, Any] = {
+        "api_key": LLM_API_KEY,
+        "timeout": 60.0,
+        "max_retries": 1,
+    }
     if LLM_BASE_URL:
         client_args["base_url"] = LLM_BASE_URL
+
     system_prompt = """
 You are TASKING, a careful and highly capable professional AI employee.
 Convert the user's desired outcome into a practical work plan.
@@ -233,8 +240,6 @@ privacy, production data, or public content.
             content = response.choices[0].message.content or ""
             data = json.loads(content)
             return Plan.model_validate(data)
-    except HTTPException:
-        raise
     except (json.JSONDecodeError, ValidationError):
         raise HTTPException(
             status_code=502,
