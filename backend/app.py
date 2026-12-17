@@ -2,15 +2,15 @@ from __future__ import annotations
 
 import json
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 import sqlite3
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from openai import AsyncOpenAI
@@ -51,6 +51,23 @@ if FRONTEND_DIR.exists():
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIR), name="assets")
 
 
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; base-uri 'self'; object-src 'none'; "
+        "frame-ancestors 'none'; form-action 'self'; script-src 'self'; "
+        "style-src 'self'; img-src 'self' data:; connect-src 'self'"
+    )
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=8000)
 
@@ -72,13 +89,28 @@ def connect_db() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DB_PATH, timeout=10)
     connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA journal_mode=WAL")
     connection.execute("PRAGMA foreign_keys=ON")
+    connection.execute("PRAGMA busy_timeout=10000")
     return connection
 
 
+@contextmanager
+def db_session() -> Iterator[sqlite3.Connection]:
+    """Commit successful database work and always close the SQLite connection."""
+    connection = connect_db()
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def initialize_database() -> None:
-    with connect_db() as connection:
+    with db_session() as connection:
+        connection.execute("PRAGMA journal_mode=WAL")
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS tasks (
@@ -131,7 +163,7 @@ def task_to_dict(row: sqlite3.Row) -> dict[str, Any]:
 def create_task(prompt: str, status: str) -> str:
     task_id = str(uuid.uuid4())
     timestamp = now_iso()
-    with connect_db() as connection:
+    with db_session() as connection:
         connection.execute(
             """INSERT INTO tasks (id, prompt, status, created_at, updated_at)
                VALUES (?, ?, ?, ?, ?)""",
@@ -142,7 +174,7 @@ def create_task(prompt: str, status: str) -> str:
 
 def update_task(task_id: str, status: str, plan: dict[str, Any] | None = None,
                 error_code: str | None = None) -> None:
-    with connect_db() as connection:
+    with db_session() as connection:
         connection.execute(
             """UPDATE tasks SET status=?, plan_json=?, error_code=?, updated_at=?
                WHERE id=?""",
@@ -166,8 +198,6 @@ async def make_plan(message: str) -> Plan:
     client_args: dict[str, Any] = {"api_key": LLM_API_KEY}
     if LLM_BASE_URL:
         client_args["base_url"] = LLM_BASE_URL
-    client = AsyncOpenAI(**client_args)
-
     system_prompt = """
 You are TASKING, a careful and highly capable professional AI employee.
 Convert the user's desired outcome into a practical work plan.
@@ -190,18 +220,19 @@ whenever an action could affect another person, an external system, money,
 privacy, production data, or public content.
 """
     try:
-        response = await client.chat.completions.create(
-            model=LLM_MODEL,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": message},
-            ],
-            response_format={"type": "json_object"},
-            temperature=0.2,
-        )
-        content = response.choices[0].message.content or ""
-        data = json.loads(content)
-        return Plan.model_validate(data)
+        async with AsyncOpenAI(**client_args) as client:
+            response = await client.chat.completions.create(
+                model=LLM_MODEL,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": message},
+                ],
+                response_format={"type": "json_object"},
+                temperature=0.2,
+            )
+            content = response.choices[0].message.content or ""
+            data = json.loads(content)
+            return Plan.model_validate(data)
     except HTTPException:
         raise
     except (json.JSONDecodeError, ValidationError):
@@ -266,7 +297,7 @@ async def chat(request: ChatRequest) -> dict[str, Any]:
         update_task(task_id, "blocked", error_code=f"http_{exc.status_code}")
         raise
 
-    with connect_db() as connection:
+    with db_session() as connection:
         row = connection.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
     return task_to_dict(row)
 
@@ -274,7 +305,7 @@ async def chat(request: ChatRequest) -> dict[str, Any]:
 @app.get("/api/tasks", dependencies=[Depends(require_auth)])
 async def list_tasks(limit: int = 30) -> dict[str, Any]:
     safe_limit = max(1, min(limit, 100))
-    with connect_db() as connection:
+    with db_session() as connection:
         rows = connection.execute(
             "SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?", (safe_limit,)
         ).fetchall()
@@ -283,7 +314,7 @@ async def list_tasks(limit: int = 30) -> dict[str, Any]:
 
 @app.get("/api/tasks/{task_id}", dependencies=[Depends(require_auth)])
 async def get_task(task_id: str) -> dict[str, Any]:
-    with connect_db() as connection:
+    with db_session() as connection:
         row = connection.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Task not found.")
@@ -292,7 +323,7 @@ async def get_task(task_id: str) -> dict[str, Any]:
 
 @app.post("/api/tasks/{task_id}/cancel", dependencies=[Depends(require_auth)])
 async def cancel_task(task_id: str) -> dict[str, Any]:
-    with connect_db() as connection:
+    with db_session() as connection:
         row = connection.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Task not found.")
