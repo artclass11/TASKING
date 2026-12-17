@@ -24,7 +24,7 @@ This first foundation release provides:
 - Persistent local task records and a plan-only safety boundary.
 - Docker-based local startup and a CI workflow.
 
-**Important:** this is the secure product foundation, not a finished autonomous employee. This release plans and tracks work; it does not yet execute arbitrary computer actions or external integrations. Tool execution, approval workflows, identity, multi-tenant cloud storage, and verified connectors are subsequent milestones.
+**Important:** this is an early prototype foundation, not a production-hardened service or finished autonomous employee. This release plans and tracks work; it does not yet execute arbitrary computer actions or external integrations. Tool execution, a real approval service, identity, multi-tenant cloud storage, and verified connectors are subsequent milestones.
 
 ## Run locally
 
@@ -36,7 +36,7 @@ cp backend/.env.example backend/.env
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
-pip install -r backend/requirements.txt
+pip install -r backend/requirements-dev.txt
 uvicorn backend.app:app --reload --host 0.0.0.0 --port 8000
 ```
 
@@ -53,6 +53,19 @@ Set these values in `backend/.env`:
 - `TASKING_DATABASE_PATH`: local SQLite file path for this starter.
 
 Never commit real credentials. Use deployment secrets or a secret manager.
+
+## Tests
+
+Install the development dependencies and run the API test suite:
+
+```bash
+pip install -r backend/requirements-dev.txt
+pytest -q
+```
+
+## Deployment boundary
+
+This starter uses one shared bearer token (when configured) and one task database. It does not yet provide user accounts, per-user authorization, tenant isolation, or production-grade session management. Treat it as a private single-workspace prototype only. Do not share one token across customers or expose it as a public multi-tenant SaaS. Add identity, tenant-scoped storage, managed secrets, HTTPS, rate limits, monitoring, backups, and a security review before opening access to other users.
 
 ## Docker
 
