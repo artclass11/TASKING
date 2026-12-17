@@ -1,5 +1,8 @@
+import asyncio
+import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -104,3 +107,46 @@ def test_shared_token_protects_task_endpoints(client, monkeypatch):
 def test_chat_rejects_oversized_prompt(client):
     response = client.post("/api/chat", json={"message": "x" * 8001})
     assert response.status_code == 422
+
+
+def test_planner_closes_provider_client_and_validates_json(monkeypatch):
+    monkeypatch.setattr(tasking_app, "LLM_API_KEY", "fake-provider-key")
+    clients = []
+    plan_json = json.dumps({
+        "summary": "Research launch options",
+        "steps": ["Compare options"],
+        "risks": [],
+        "requires_approval": False,
+        "clarification": None,
+        "expected_outputs": ["Comparison"],
+    })
+
+    class FakeCompletions:
+        async def create(self, **_kwargs):
+            return SimpleNamespace(
+                choices=[SimpleNamespace(
+                    message=SimpleNamespace(content=plan_json)
+                )]
+            )
+
+    class FakeClient:
+        def __init__(self, **_kwargs):
+            self.chat = SimpleNamespace(completions=FakeCompletions())
+            self.closed = False
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            self.closed = True
+
+    def fake_client_factory(**kwargs):
+        instance = FakeClient(**kwargs)
+        clients.append(instance)
+        return instance
+
+    monkeypatch.setattr(tasking_app, "AsyncOpenAI", fake_client_factory)
+    result = asyncio.run(tasking_app.make_plan("Research launch options"))
+
+    assert result.summary == "Research launch options"
+    assert clients[0].closed is True
