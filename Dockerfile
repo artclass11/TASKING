@@ -3,7 +3,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY backend/requirements.txt /app/backend/requirements.txt
 RUN pip install --no-cache-dir -r /app/backend/requirements.txt
-COPY backend /app/backend
+COPY backend/app.py /app/backend/app.py
+COPY backend/__init__.py /app/backend/__init__.py
 COPY frontend /app/frontend
 RUN mkdir -p /app/data && useradd --create-home --uid 10001 tasking && chown -R tasking:tasking /app
 USER tasking
