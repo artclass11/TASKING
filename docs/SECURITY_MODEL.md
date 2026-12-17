@@ -4,9 +4,9 @@ Security and user trust are product requirements, not later polish.
 
 ## Initial release boundary
 
-The current release only creates task records and generates plans. It does not execute external tools, arbitrary shell commands, browser actions, purchases, or public posts. The API token is a bootstrap mechanism for private testing, not a finished identity system.
+The current release only creates task records and generates plans. It does not execute external tools, arbitrary shell commands, browser actions, purchases, or public posts. The current API uses one shared bearer token for the entire deployment (when configured) and one shared task table. It does not implement accounts, user ownership, tenant isolation, or per-user authorization. Treat this release as a private single-workspace prototype only; do not run it as a public multi-user service.
 
-## Required controls before public beta
+## Required controls before any public or multi-user deployment
 
 - Authentication with secure, revocable sessions; MFA for privileged accounts.
 - Workspace and tenant isolation enforced on every database query and object lookup.
